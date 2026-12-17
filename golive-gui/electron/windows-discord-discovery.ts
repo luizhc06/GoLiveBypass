@@ -1046,13 +1046,38 @@ const SOURCE_PRIORITY: Record<DiscoverySource, number> = {
   process: 4,
 };
 
+/**
+ * Pasta app-<versao> de uma instalacao Squirrel (`<raiz>\app-1.0.9201\Discord.exe`).
+ * Fora desse formato devolve null e o candidato e' comparado so pelo caminho.
+ */
+function squirrelVersionDir(exePath: string): { installKey: string; version: string } | null {
+  const dir = path.win32.dirname(path.win32.normalize(exePath));
+  const appDir = path.win32.basename(dir);
+  const match = /^app-(.+)$/i.exec(appDir);
+  if (!match) return null;
+  return {
+    installKey: `${canonicalPathKey(path.win32.dirname(dir))}|${path.win32.basename(exePath).toLowerCase()}`,
+    version: match[1],
+  };
+}
+
+function compareSquirrelVersions(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+}
+
 export function mergeWindowsDiscoveryCandidates(
   candidates: readonly WindowsDiscoveryCandidate[],
 ): WindowsDiscoveryCandidate[] {
   const merged: WindowsDiscoveryCandidate[] = [];
   const indexes = new Map<string, number>();
   for (const candidate of candidates) {
-    const key = canonicalPathKey(candidate.exePath);
+    // O Squirrel mantem a pasta app-<versao> anterior depois de atualizar. Com o Discord
+    // antigo ainda aberto, o processo aponta para ela e a raiz/atalho para a nova: sao a
+    // mesma instalacao, e duas entradas faziam ativacao/troca de rota abrirem dois
+    // clientes. Fica uma entrada por raiz+executavel, com a versao mais nova, que e' a que
+    // o proprio Update.exe abriria.
+    const squirrel = squirrelVersionDir(candidate.exePath);
+    const key = squirrel ? `squirrel:${squirrel.installKey}` : canonicalPathKey(candidate.exePath);
     const previousIndex = indexes.get(key);
     if (previousIndex === undefined) {
       indexes.set(key, merged.length);
@@ -1060,7 +1085,11 @@ export function mergeWindowsDiscoveryCandidates(
       continue;
     }
     const previous = merged[previousIndex];
-    if (SOURCE_PRIORITY[candidate.source] > SOURCE_PRIORITY[previous.source]) {
+    const previousSquirrel = squirrelVersionDir(previous.exePath);
+    const versionOrder = squirrel && previousSquirrel
+      ? compareSquirrelVersions(squirrel.version, previousSquirrel.version)
+      : 0;
+    if (versionOrder > 0 || (versionOrder === 0 && SOURCE_PRIORITY[candidate.source] > SOURCE_PRIORITY[previous.source])) {
       merged[previousIndex] = candidate;
     }
   }

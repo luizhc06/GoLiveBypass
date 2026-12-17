@@ -684,6 +684,52 @@ describe("discovery Windows puro", () => {
     expect(toPublicWindowsDiscoveryInstall(merged[0])).not.toHaveProperty("detectedBy");
   });
 
+  it("junta as pastas app-<versao> da mesma instalacao Squirrel e fica com a mais nova", () => {
+    // Depois de uma atualizacao, o Squirrel mantem a pasta da versao anterior. Com o
+    // Discord velho ainda aberto, o processo aponta para ela e a raiz aponta para a
+    // nova: duas entradas para o mesmo Discord faziam a ativacao abrir dois clientes.
+    const root = "C:\\Users\\u\\AppData\\Local\\Discord";
+    const old = `${root}\\app-1.0.9200\\Discord.exe`;
+    const newest = `${root}\\app-1.0.9201\\Discord.exe`;
+    const fs = fakeFs([old, newest]);
+    const merged = mergeWindowsDiscoveryCandidates([
+      candidate("process", "Discord", old, fs, true),
+      candidate("root", "Discord", newest, fs),
+      candidate("shortcut", "Discord", newest, fs),
+    ]);
+
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ exePath: newest, flavour: "Discord" });
+  });
+
+  it("compara a versao das pastas app- por numero, nao por texto", () => {
+    const root = "C:\\Users\\u\\AppData\\Local\\Discord";
+    const nine = `${root}\\app-1.0.9\\Discord.exe`;
+    const ten = `${root}\\app-1.0.10\\Discord.exe`;
+    const fs = fakeFs([nine, ten]);
+    const merged = mergeWindowsDiscoveryCandidates([
+      candidate("root", "Discord", ten, fs),
+      candidate("process", "Discord", nine, fs, true),
+    ]);
+
+    expect(merged).toHaveLength(1);
+    expect(merged[0].exePath).toBe(ten);
+  });
+
+  it("mantem separadas instalacoes Squirrel de flavours ou raizes diferentes", () => {
+    const stable = "C:\\Users\\u\\AppData\\Local\\Discord\\app-1.0.9201\\Discord.exe";
+    const ptb = "C:\\Users\\u\\AppData\\Local\\DiscordPTB\\app-1.0.1200\\DiscordPTB.exe";
+    const otherRoot = "D:\\Portable\\Discord\\app-1.0.9100\\Discord.exe";
+    const fs = fakeFs([stable, ptb, otherRoot]);
+    const merged = mergeWindowsDiscoveryCandidates([
+      candidate("root", "Discord", stable, fs),
+      candidate("root", "DiscordPTB", ptb, fs),
+      candidate("process", "Discord", otherRoot, fs, true),
+    ]);
+
+    expect(merged.map((item) => item.exePath)).toEqual([stable, ptb, otherRoot]);
+  });
+
   it("mantém cache puro sem Electron, com TTL, stale e forceRefresh controlados por nowMs", () => {
     let nowMs = 0;
     let calls = 0;

@@ -6,6 +6,12 @@ segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Corrigido
+
+- **Windows: o mesmo Discord deixa de abrir duas vezes.** O Squirrel mantém a pasta `app-<versão>` anterior depois de atualizar o Discord. Quando o processo em execução ainda vinha da pasta antiga e a raiz, o registro ou o atalho achavam a nova, a busca devolvia duas instalações para o mesmo Discord, e a ativação e a troca de rota abriam um cliente para cada uma. Agora a busca junta as pastas `app-` da mesma raiz e do mesmo executável numa entrada só, com a versão mais nova (a que o `Update.exe` abriria), comparando a versão por número (`1.0.10` vem depois de `1.0.9`). Instalações de flavours diferentes (Stable, PTB, Canary) ou de raízes diferentes continuam separadas.
+
+  **Verificado:** suíte `golive-gui` no Linux, com testes novos para as duas pastas `app-` da mesma instalação, para a ordem numérica das versões e para flavours e raízes diferentes; os dois testes de duplicação falhavam antes da correção. `typecheck:electron` sem erro. **Não verificado:** a ativação e a troca de rota num Windows real com uma atualização do Discord pendente.
+
 ## [2.0.22] - 2026-12-11
 
 Versão estável que consolida a linha `2.0.22-beta-1` a `2.0.22-beta-5` e os PRs #512 e #514: o túnel automático para lives no Windows, com o perfil do serviço WireSock protegido em `%ProgramData%` e ACL restrita; a correção da ativação no PowerShell 5.1 e os achados da revisão do AST; o aviso de reinício do Discord quando a janela nova roda sobre o processo principal anterior; e relatos com descrição obrigatória e sem os campos `wg_*` no Windows. O detalhe de cada beta está nas seções abaixo.
